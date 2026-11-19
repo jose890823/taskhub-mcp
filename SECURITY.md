@@ -13,7 +13,9 @@ variable remains supported, and the optional local credential store maps project
 UUIDs to keys without changing the backend authorization model.
 
 ### Authentication
-- `TASKHUB_API_TOKEN` is the backward-compatible single-project credential.
+- Resolution order per request: project profile, then `TASKHUB_API_TOKEN`, then
+  missing (no request is sent). See the README for setup.
+- `TASKHUB_API_TOKEN` is the single-project fallback credential.
 - The non-MCP `taskhub-mcp credentials` CLI can store project UUID profiles in
   the user's platform configuration directory. POSIX writes use a `0600` file
   and `0700` parent directory where supported.
@@ -37,8 +39,8 @@ UUIDs to keys without changing the backend authorization model.
 - If scope validation fails, the tool returns an error (never executes)
 
 ### Network
-- HTTPS is enforced for all non-localhost API URLs
-- Only `localhost` and `127.0.0.1` are allowed over plain HTTP (development only)
+- HTTPS is enforced for all non-loopback API URLs
+- Only the exact hostnames `localhost`, `127.0.0.1`, and `[::1]` are allowed over plain HTTP (development only); URLs with embedded credentials are rejected
 - The API key is transmitted only as a bearer value in the `Authorization`
   header over the configured HTTPS endpoint.
 - Confirmed `401 API_KEY_INVALID` covers missing, malformed, unknown,
@@ -65,7 +67,11 @@ UUIDs to keys without changing the backend authorization model.
 - Backend uses soft-delete — data is not permanently removed from database
 
 ### Migration and recovery
-- Create a new project-bound key before rollout; do not convert legacy tokens.
+- Create a new project-bound key in Admin `/api-keys` before rollout; do not convert legacy tokens.
+- `taskhub_login` and `~/.taskhub/credentials.json` no longer exist as inputs;
+  the legacy file is never read, and users may delete it manually.
+- Organization creation is Admin-only (`taskhub_org_create` was removed).
+- Admin/web JWT sessions are unchanged; API keys apply only to the MCP server and plugin.
 - Configure the key outside source control, validate with `taskhub_whoami`, and
   verify the linked/effective project before project-sensitive operations.
 - Revoke a compromised or obsolete key at the server, create a replacement,

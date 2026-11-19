@@ -5,51 +5,60 @@ organizations, comments, notifications, and activity from an MCP host.
 
 ## Quick start
 
-### 1. Install the package
+**Authentication is by project-bound API key only.** Create a key in the TaskHub
+Admin dashboard (`/api-keys`: pick scopes and expiry; the secret is shown once),
+then give it to the MCP process through a profile or an environment variable.
+See [Credential resolution](#credential-resolution) for the exact order.
 
-Use a published package or a local checkout. The server command can be invoked
-as `taskhub-mcp` after installation, or as `node /absolute/path/to/dist/index.js`.
+### 1. Install or run the package
+
+The npm package is `taskhub-mcp` and its executable is also `taskhub-mcp`.
+
+```bash
+npx -y taskhub-mcp              # run without installing (used by the host configs below)
+npm install -g taskhub-mcp      # or install globally, then run `taskhub-mcp`
+```
 
 ### 2. Configure the MCP host
 
-The preferred setup keeps credentials out of host configuration. The API URL is
-optional for local development and should be HTTPS for remote servers.
+Keep the key out of committed files. Export `TASKHUB_API_TOKEN` in the
+environment that launches the host, and reference it with the host's own syntax.
+The two syntaxes are not interchangeable.
 
 #### Claude Code
 
-For a project-scoped server, add this to the project's `.mcp.json`. For a
-user/global Claude Code registration, put the same `mcpServers` entry in
-`~/.claude.json` instead:
+Add this to the project's `.mcp.json` (or the same `mcpServers` entry to
+`~/.claude.json` for a user-wide registration). Claude Code expands `${VAR}`:
 
 ```json
 {
   "mcpServers": {
     "taskhub": {
-      "command": "taskhub-mcp",
+      "command": "npx",
+      "args": ["-y", "taskhub-mcp"],
       "env": {
-        "TASKHUB_API_URL": "https://api.taskhub.example/api"
+        "TASKHUB_API_URL": "https://api.taskhub.example/api",
+        "TASKHUB_API_TOKEN": "${TASKHUB_API_TOKEN}"
       }
     }
   }
 }
 ```
 
-For a local checkout, replace the command with `node` and use
-`["/absolute/path/to/taskhub-mcp/dist/index.js"]` as `args`.
-
 #### OpenCode
 
-Use OpenCode's local MCP `environment` field; do not put project keys in the
-configuration:
+OpenCode uses a command array, an `environment` object, and `{env:VAR}`
+interpolation (not `${VAR}`):
 
 ```json
 {
   "mcp": {
     "taskhub": {
       "type": "local",
-      "command": ["taskhub-mcp"],
+      "command": ["npx", "-y", "taskhub-mcp"],
       "environment": {
-        "TASKHUB_API_URL": "https://api.taskhub.example/api"
+        "TASKHUB_API_URL": "https://api.taskhub.example/api",
+        "TASKHUB_API_TOKEN": "{env:TASKHUB_API_TOKEN}"
       },
       "enabled": true
     }
@@ -57,18 +66,12 @@ configuration:
 }
 ```
 
-If the executable is not on PATH, use a portable launcher script that only
-selects the executable and forwards arguments:
+If you use per-project profiles (step 3), omit `TASKHUB_API_TOKEN` from the host
+config entirely; the process reads the profile store itself. For a local
+checkout, use `node` with `["/absolute/path/to/taskhub-mcp/dist/index.js"]`
+instead of `npx`. This package never edits host configuration.
 
-```sh
-#!/bin/sh
-exec /usr/bin/node /absolute/path/to/taskhub-mcp/dist/index.js "$@"
-```
-
-Point the host's local MCP command at that launcher. This repository does not
-modify Claude Code, OpenCode, or any global host configuration automatically.
-
-### 3. Register project-bound credentials
+### 3. Register project-bound credentials (optional, preferred for several projects)
 
 The non-MCP credential CLI reads the key from hidden stdin; never pass a key as
 a model/tool argument, command-line argument, or configuration value:
@@ -144,30 +147,53 @@ available, the error explains the safe next step without exposing a key.
 effective profile. Scope caches are separated by credential context, so
 switching projects cannot reuse another project's cached scopes.
 
-## Backward compatibility and restart semantics
+## Credential resolution
 
-Existing installations may continue using:
+For every request the server reads the effective project UUID from
+`.taskhub.json` and resolves a key in this order:
 
-```text
-TASKHUB_API_TOKEN=<project-bound-api-key>
-```
+1. **Profile** for that project UUID in the credential store (`taskhub-mcp credentials add`).
+2. **`TASKHUB_API_TOKEN`** environment variable.
+3. **Missing**: no request is sent; the error explains how to register a key and never contains a secret.
 
-To migrate, register a profile for the linked project's UUID, validate with
-`taskhub_whoami`, then remove the environment key only after the profile works.
-The old variable remains a fallback for contexts without a registered profile.
+The store path is `TASKHUB_CREDENTIALS_FILE` (absolute), else
+`TASKHUB_CONFIG_DIR/credentials.json` (absolute), else the platform default
+listed in step 3. `taskhub-mcp credentials path` prints the resolved path.
 
-Changing `.taskhub.json` or adding/updating/removing a credential profile does
-not require an MCP restart: selection occurs on each request. Changing the MCP
-command, `TASKHUB_API_URL`, host environment, or installed package does require
-the MCP host to restart its process. Restart after the initial host setup so it
-loads the new registration.
+Changing `.taskhub.json` or a profile needs no MCP restart. Changing the host
+command, `TASKHUB_API_URL`, the host environment, or the package does.
+
+## Migrating from the legacy login
+
+Earlier versions used `taskhub_login` and `~/.taskhub/credentials.json` (JWT
+access/refresh tokens). Both are gone, and the legacy file is never read.
+
+1. Create a key for the project in Admin `/api-keys`.
+2. Register a profile (`taskhub-mcp credentials add --project-id <project-uuid>`) or set `TASKHUB_API_TOKEN` as shown above.
+3. Verify with `taskhub_whoami`.
+4. Delete the legacy file yourself if it still exists; the tool never touches it.
+
+Organization creation is no longer an MCP tool (`taskhub_org_create` was
+removed); create organizations in the Admin dashboard.
+
+## Rotation, replacement, and revocation
+
+Keys are rotated in Admin: use **replace** (shows a new secret once) or
+**revoke**. Then run `taskhub-mcp credentials update --project-id <project-uuid>`
+(or change the environment value and restart the host). A `401 API_KEY_INVALID`
+means the key is invalid, expired, revoked, or inactive; `403 INSUFFICIENT_SCOPE`
+or `403 PROJECT_ACCESS_DENIED` means the key lacks a scope or is bound to another
+project. All three surface as short guidance messages, never raw backend text.
+Admin/web sessions keep using email and password with JWT, unchanged and
+configured independently; API keys are only for the MCP server and plugin.
 
 ## Security contract
 
 - Credentials are opaque project-bound API keys; there is no password, JWT, or refresh-token migration.
 - Tokens are not rendered by tools, diagnostics, metadata listing, errors, README files, tests, or `.taskhub.json`.
 - The CLI is explicit and non-MCP; it accepts secrets only through hidden stdin.
-- Remote API URLs must use HTTPS. HTTP is reserved for localhost development.
+- `TASKHUB_API_URL` must use HTTPS, except plain HTTP for exact `localhost`, `127.0.0.1`, or `[::1]`; embedded credentials are rejected.
+- Keys never appear in logs, errors, `taskhub_whoami`, or `taskboard_status`. See [SECURITY.md](SECURITY.md) and [GUIA.md](GUIA.md) for details.
 - The backend remains authoritative for key validity, scopes, revocation, and project access.
 - No normal MCP tool mutates Claude Code, OpenCode, host configuration, or credential files.
 
@@ -181,7 +207,7 @@ loads the new registration.
 | `taskhub_context` | Show the linked project or safe discovery guidance |
 | `taskhub_connect` | Link by project UUID, slug, or system code; never accepts a token |
 
-The remaining tools manage organizations, projects, tasks, comments,
+The remaining tools manage organizations (list, members, invite), projects, tasks, comments,
 notifications, statuses, and activity. See `GUIA.md` for extension and request
 lifecycle details.
 

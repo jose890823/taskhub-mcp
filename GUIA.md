@@ -6,11 +6,14 @@ process that adapts typed tool calls to the TaskHub REST API.
 
 ## Portable host setup
 
-Install the package wherever the MCP host can execute it. Claude Code uses a
+Run the package with `npx -y taskhub-mcp` or install it globally with
+`npm install -g taskhub-mcp` (bin: `taskhub-mcp`). Copy-paste host examples,
+including Claude Code `${TASKHUB_API_TOKEN}` and OpenCode `{env:TASKHUB_API_TOKEN}`
+syntax, live in the [README](README.md#2-configure-the-mcp-host). Claude Code uses a
 `command` plus optional `args` and `env` in `.mcp.json`. OpenCode uses a local
-MCP entry with a command array and its `environment` object. Both setups should
-normally contain only `TASKHUB_API_URL`; the credential store is read locally by
-the MCP process.
+MCP entry with a command array and its `environment` object. With per-project profiles,
+both setups normally contain only `TASKHUB_API_URL`; the credential store is read
+locally by the MCP process.
 
 For a checkout outside this repository, a launcher is portable across hosts:
 
@@ -56,7 +59,7 @@ credential. On each API request:
 1. The server reads the current `.taskhub.json`.
 2. It resolves the effective root or longest-matching sub-project.
 3. It selects that project's profile from the user credential store.
-4. If no profile exists, it falls back to `TASKHUB_API_TOKEN` for compatibility.
+4. If no profile exists, it falls back to `TASKHUB_API_TOKEN`.
 5. If neither exists, it fails before making a network request.
 
 The backend still sees one bearer key and remains authoritative for its
@@ -123,6 +126,10 @@ Unknown combinations use generic guidance. Raw backend messages, authorization
 headers, endpoints, passwords, and tokens are never returned.
 
 ## Migration and rollback
+
+Coming from `taskhub_login` or `~/.taskhub/credentials.json`? Both are removed
+and the file is never read; follow the README's
+[migration steps](README.md#migrating-from-the-legacy-login).
 
 1. Keep the existing `TASKHUB_API_TOKEN` outside source control while migrating.
 2. Register a profile using the linked project's UUID and validate with `taskhub_whoami`.
