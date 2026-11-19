@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -163,5 +163,22 @@ describe('dynamic project credential selection', () => {
     expect(failure.message).toContain('credentials add');
     expect(failure.message).not.toContain(tokenA);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('credential store directory permissions', () => {
+  it('does not chmod a pre-existing parent directory of an explicit credentials file', () => {
+    if (process.platform === 'win32') return;
+    const shared = mkdtempSync(join(tmpdir(), 'taskhub-shared-'));
+    try {
+      chmodSync(shared, 0o755);
+      const store = new CredentialStore(join(shared, 'credentials.json'));
+      store.setToken(projectA, tokenA);
+
+      expect(statSync(shared).mode & 0o777).toBe(0o755);
+      expect(statSync(join(shared, 'credentials.json')).mode & 0o777).toBe(0o600);
+    } finally {
+      rmSync(shared, { recursive: true, force: true });
+    }
   });
 });

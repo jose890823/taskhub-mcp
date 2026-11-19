@@ -156,8 +156,10 @@ export class CredentialStore {
 
   private write(document: CredentialStoreDocument): void {
     const directory = dirname(this.filePath);
-    mkdirSync(directory, { recursive: true, mode: 0o700 });
-    if (process.platform !== 'win32') chmodSync(directory, 0o700);
+    // Only tighten a directory this store created; never chmod a pre-existing
+    // (possibly shared) parent such as /tmp or $HOME.
+    const created = mkdirSync(directory, { recursive: true, mode: 0o700 });
+    if (created !== undefined && process.platform !== 'win32') chmodSync(directory, 0o700);
 
     const temporaryPath = `${this.filePath}.${process.pid}.${randomUUID()}.tmp`;
     let descriptor: number | undefined;
