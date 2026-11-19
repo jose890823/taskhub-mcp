@@ -189,11 +189,11 @@ these scope families:
 ```
 tasks:read          tasks:write
 projects:read       projects:write
-organizations:read  organizations:write
+organizations:read
 comments:read       comments:write
 notifications:read  notifications:write
-invitations:write   activity:read
-search:read
+invitations:read    invitations:write
+activity:read       search:read
 ```
 
 Cached values are copied and expire after 5 minutes. `invalidateCache()` is
@@ -204,13 +204,13 @@ Cached scopes never bypass server validation, revocation, or project binding.
 
 ## Tool surface
 
-30 tools registered across 10 domain modules.
+29 tools registered across 10 domain modules.
 
 | Domain | Count | Tools |
 |--------|-------|-------|
 | Tasks | 9 | `tasks_list`, `tasks_my`, `tasks_daily`, `task_get`, `task_create`, `task_update`, `task_complete`, `task_delete`, `subtask_create` |
 | Projects | 7 | `projects_list`, `project_info`, `project_create`, `project_invite`, `project_members`, `subproject_add`, `subproject_remove` |
-| Organizations | 4 | `orgs_list`, `org_create`, `org_invite`, `org_members` |
+| Organizations | 3 | `orgs_list`, `org_invite`, `org_members` (organizations are created from the Admin dashboard only) |
 | Auth | 1 | `whoami` |
 | Context | 2 | `connect`, `context` |
 | Comments | 2 | `comments`, `comment_add` |

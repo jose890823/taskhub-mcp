@@ -39,28 +39,8 @@ export function registerOrganizationTools(
     },
   );
 
-  // ─── taskhub_org_create ─────────────────────────────────────────
-  server.tool(
-    'taskhub_org_create',
-    'Create a new organization.',
-    {
-      name: z.string().describe('Organization name'),
-      description: z.string().optional().describe('Organization description'),
-    },
-    async ({ name, description }) => {
-      try {
-        await scopes.checkScope('organizations:write');
-        rejectOrganizationWideAccess();
-        const org = await api.post<Organization>('/organizations', {
-          name,
-          description,
-        });
-        return textResult(`Organization created:\n${formatOrg(org)}`);
-      } catch (e) {
-        return errorResult(e);
-      }
-    },
-  );
+  // Organization creation is intentionally not offered: it is admin-only and
+  // done from the TaskHub Admin dashboard, never with a project-bound API key.
 
   // ─── taskhub_org_members ────────────────────────────────────────
   server.tool(

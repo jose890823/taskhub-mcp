@@ -32,17 +32,36 @@ export function getCredentialStorePath(
   return join(configHome, 'credentials.json');
 }
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * Validates the API URL transport policy: HTTPS anywhere, plain HTTP only for
+ * an exact loopback hostname, and no embedded credentials. Error messages never
+ * include the rejected URL, because it may contain userinfo.
+ */
+export function assertSafeApiUrl(value: string): URL {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('TASKHUB_API_URL must be a valid URL.');
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error('TASKHUB_API_URL must use the HTTPS protocol (HTTP is only allowed for localhost).');
+  }
+  if (url.protocol === 'http:' && !LOOPBACK_HOSTS.has(url.hostname)) {
+    throw new Error('TASKHUB_API_URL must use HTTPS for remote servers. Only localhost, 127.0.0.1 and [::1] are allowed over HTTP.');
+  }
+  if (url.username || url.password) {
+    throw new Error('TASKHUB_API_URL must not contain embedded credentials.');
+  }
+  return url;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const apiUrl = env.TASKHUB_API_URL || 'http://localhost:3001/api';
-
-  // Enforce HTTPS in production to prevent credential leaks
-  const isLocal = apiUrl.includes('localhost') || apiUrl.includes('127.0.0.1');
-  if (!isLocal && !apiUrl.startsWith('https://')) {
-    throw new Error(
-      `TASKHUB_API_URL must use HTTPS for remote servers (got: ${apiUrl}). ` +
-        'Only localhost URLs are allowed over HTTP.',
-    );
-  }
+  assertSafeApiUrl(apiUrl);
 
   return {
     apiUrl,
