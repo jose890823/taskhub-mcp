@@ -25,7 +25,7 @@ function isConfirmedApiFailure(status: number, code: string): boolean {
 
 export function safeApiFailureMessage(status: number, code: string): string {
   if (status === 401 && code === API_KEY_INVALID) {
-    return 'API key is invalid, expired, revoked, or inactive. Configure a valid project profile or TASKHUB_API_TOKEN.';
+    return 'API key is invalid, expired, revoked, or inactive. Replace the key in Admin /api-keys, then configure the new key as a project profile or TASKHUB_API_TOKEN.';
   }
   if (status === 403 && code === INSUFFICIENT_SCOPE) {
     return 'The API key does not include the required scope. Contact a TaskHub administrator.';

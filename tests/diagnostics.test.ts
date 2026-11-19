@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiClient } from '../src/api-client.js';
+import { ApiClient, safeApiFailureMessage } from '../src/api-client.js';
 import { AuthManager } from '../src/auth.js';
 import { loadConfig } from '../src/config.js';
 import {
@@ -115,5 +115,12 @@ describe('safe API diagnostics', () => {
 
     expect(stderr).toHaveBeenCalledWith('TaskHub MCP Server running (API: configured endpoint)');
     expect(stdout).not.toHaveBeenCalled();
+  });
+});
+
+describe('expired or revoked key guidance', () => {
+  it('tells the user to replace the key in Admin /api-keys', () => {
+    expect(safeApiFailureMessage(401, 'API_KEY_INVALID')).toMatch(/replace/i);
+    expect(safeApiFailureMessage(401, 'API_KEY_INVALID')).toContain('/api-keys');
   });
 });
