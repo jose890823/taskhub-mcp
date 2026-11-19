@@ -30,8 +30,10 @@ UUIDs to keys without changing the backend authorization model.
   require creating and configuring a replacement key.
 
 ### Authorization
-- Every protected tool call performs advisory scope preflight via
-  `/auth/mcp-scopes` before execution.
+- Every protected tool call performs advisory scope preflight before
+  execution, using the authenticated key's own scopes from `GET /auth/whoami`
+  (`key.scopes`). A non-API-key identity (`key: null`) is not blocked locally;
+  the server remains authoritative.
 - Scope cache expires every 5 minutes and never bypasses server authorization.
 - Project-sensitive requests that proceed carry exactly one effective project
   ID. Missing, ambiguous, or mismatched local context fails closed; the local

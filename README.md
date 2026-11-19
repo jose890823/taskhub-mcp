@@ -203,7 +203,7 @@ configured independently; API keys are only for the MCP server and plugin.
 
 | Tool | Description |
 |------|-------------|
-| `taskhub_whoami` | Current user, server scopes, and linked/effective context |
+| `taskhub_whoami` | Current user, auth type, key ID/project, the key's real scopes (from `/auth/whoami`), and linked/effective context; never the token |
 | `taskhub_context` | Show the linked project or safe discovery guidance |
 | `taskhub_connect` | Link by project UUID, slug, or system code; never accepts a token |
 
