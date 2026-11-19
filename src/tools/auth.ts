@@ -1,14 +1,14 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ApiClient } from '../api-client.js';
 import type { ScopeChecker } from '../scopes.js';
-import type { User } from '../types.js';
+import type { WhoAmI } from '../types.js';
 import { getRequestContext } from '../context.js';
 import { textResult, errorResult } from './helpers.js';
 
 export function registerAuthTools(
   server: McpServer,
   api: ApiClient,
-  scopes: ScopeChecker,
+  _scopes: ScopeChecker,
 ) {
   // ─── taskhub_whoami ─────────────────────────────────────────────
   server.tool(
@@ -17,18 +17,25 @@ export function registerAuthTools(
     {},
     async () => {
       try {
-        const user = await api.get<User>('/auth/me');
-        const scopeList = await scopes.fetchScopes();
+        const whoami = await api.get<WhoAmI>('/auth/whoami');
+        const { user, key } = whoami;
         const context = getRequestContext();
-        const role = user.role || user.roles?.join(', ') || 'unknown';
+        const role = user.roles?.join(', ') || 'unknown';
 
         const lines: string[] = [
           `User: ${user.firstName} ${user.lastName}`,
           `Email: ${user.email}`,
           `Role: ${role}`,
           `Active: ${user.isActive}`,
+          `Auth type: ${whoami.authType}`,
           ``,
-          `Scopes (${scopeList.length}): ${scopeList.join(', ')}`,
+          ...(key
+            ? [
+                `Key ID: ${key.id}`,
+                `Key project: ${key.projectId}`,
+                `Scopes (${key.scopes.length}): ${key.scopes.join(', ')}`,
+              ]
+            : [`Scopes: not applicable (not an API key identity; the server enforces access)`]),
         ];
 
         if (context.projectId) {

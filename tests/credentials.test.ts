@@ -106,7 +106,7 @@ describe('dynamic project credential selection', () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(response({ id: 'user-a' }))
       .mockResolvedValueOnce(response({ id: 'user-b' }))
-      .mockResolvedValueOnce(response({ scopes: ['projects:read'] }));
+      .mockResolvedValueOnce(response({ key: { id: 'k', projectId: projectA, scopes: ['projects:read'] } }));
     vi.stubGlobal('fetch', fetchMock);
     const api = new ApiClient(config, new AuthManager(config, store), () => getRequestContext(contextDir));
 
@@ -120,7 +120,7 @@ describe('dynamic project credential selection', () => {
     const scopes = new ScopeChecker(api);
     await scopes.fetchScopes();
     writeContext(contextDir, projectA);
-    fetchMock.mockResolvedValueOnce(response({ scopes: ['tasks:read'] }));
+    fetchMock.mockResolvedValueOnce(response({ key: { id: 'k', projectId: projectA, scopes: ['tasks:read'] } }));
     await scopes.fetchScopes();
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });

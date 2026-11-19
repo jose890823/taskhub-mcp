@@ -272,13 +272,13 @@ describe('secret leakage', () => {
   it('taskhub_whoami output and failures never contain the token or Authorization', async () => {
     const config = loadConfig({ TASKHUB_API_URL: 'http://localhost:3001/api', TASKHUB_API_TOKEN: envToken });
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(json({ success: true, data: { firstName: 'A', lastName: 'B', email: 'a@b.test', role: 'user', isActive: true } }))
+      .mockResolvedValueOnce(json({ success: true, data: { user: { id: 'u', firstName: 'A', lastName: 'B', email: 'a@b.test', roles: ['user'], isActive: true }, authType: 'api-key', key: { id: 'k', projectId: 'p', scopes: ['tasks:read'] } } }))
       .mockResolvedValueOnce(json({ success: false, error: { code: 'API_KEY_INVALID', message: `Bearer ${envToken}` } }, 401));
     vi.stubGlobal('fetch', fetchMock);
     const api = new ApiClient(config, new AuthManager(config), () => ({ projectId: null }));
     const handlers: Array<(input: Record<string, never>) => Promise<{ content: { text: string }[] }>> = [];
     const server = { tool: (...args: unknown[]) => handlers.push(args.at(-1) as never) };
-    registerAuthTools(server as never, api, { fetchScopes: vi.fn().mockResolvedValue(['tasks:read']) } as never);
+    registerAuthTools(server as never, api, {} as never);
 
     const ok = await handlers[0]({});
     const denied = await handlers[0]({});

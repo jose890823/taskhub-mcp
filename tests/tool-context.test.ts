@@ -54,7 +54,6 @@ function makeApi() {
 
 const scopes = {
   checkScope: vi.fn().mockResolvedValue(undefined),
-  fetchScopes: vi.fn().mockResolvedValue(['tasks:read']),
 };
 
 afterEach(() => {
@@ -73,31 +72,33 @@ describe('project-bound tool context', () => {
     expect(message).not.toContain('taskhub_login');
   });
 
+  const whoami = (user: Record<string, unknown>) => ({
+    user: { id: 'u1', email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace', isActive: true, ...user },
+    authType: 'api-key',
+    key: { id: 'key-1', projectId: 'project-a', scopes: ['tasks:read'] },
+  });
+
   it('invokes taskhub_whoami with metadata and linked context only', async () => {
     contextState.current = { projectId: 'project-a' };
     const server = makeServer();
     const api = makeApi();
-    api.get.mockResolvedValueOnce({
-      firstName: 'Ada',
-      lastName: 'Lovelace',
-      email: 'ada@example.com',
-      role: 'user',
-      isActive: true,
-    });
+    api.get.mockResolvedValueOnce(whoami({ roles: ['user'] }));
 
     registerAuthTools(server as never, api as never, scopes as never);
 
     const result = await server.handlers.get('taskhub_whoami')!({});
     const text = result.content[0].text;
 
-    expect(api.get).toHaveBeenCalledWith('/auth/me');
-    expect(scopes.fetchScopes).toHaveBeenCalledTimes(1);
+    expect(api.get).toHaveBeenCalledWith('/auth/whoami');
     expect(text).toBe([
       'User: Ada Lovelace',
       'Email: ada@example.com',
       'Role: user',
       'Active: true',
+      'Auth type: api-key',
       '',
+      'Key ID: key-1',
+      'Key project: project-a',
       'Scopes (1): tasks:read',
       '',
       'Linked Project: Project A [unknown]',
@@ -109,18 +110,12 @@ describe('project-bound tool context', () => {
 
   it.each([
     [{ roles: ['super_admin'] }, 'super_admin'],
-    [{ role: '', roles: ['user'] }, 'user'],
-    [{ role: '', roles: [] }, 'unknown'],
-  ])('formats the whoami role when the backend omits the serialized getter', async (identity, expectedRole) => {
+    [{ roles: ['user', 'admin'] }, 'user, admin'],
+    [{ roles: [] }, 'unknown'],
+  ])('formats the whoami role from the serialized roles array', async (identity, expectedRole) => {
     const server = makeServer();
     const api = makeApi();
-    api.get.mockResolvedValueOnce({
-      firstName: 'Ada',
-      lastName: 'Lovelace',
-      email: 'ada@example.com',
-      ...identity,
-      isActive: true,
-    });
+    api.get.mockResolvedValueOnce(whoami(identity));
 
     registerAuthTools(server as never, api as never, scopes as never);
 
@@ -132,13 +127,7 @@ describe('project-bound tool context', () => {
   it('reports missing local context without exposing credential material', async () => {
     const server = makeServer();
     const api = makeApi();
-    api.get.mockResolvedValueOnce({
-      firstName: 'Grace',
-      lastName: 'Hopper',
-      email: 'grace@example.com',
-      role: 'admin',
-      isActive: true,
-    });
+    api.get.mockResolvedValueOnce(whoami({ firstName: 'Grace', lastName: 'Hopper', email: 'grace@example.com', roles: ['admin'] }));
 
     registerAuthTools(server as never, api as never, scopes as never);
 
@@ -150,7 +139,10 @@ describe('project-bound tool context', () => {
       'Email: grace@example.com',
       'Role: admin',
       'Active: true',
+      'Auth type: api-key',
       '',
+      'Key ID: key-1',
+      'Key project: project-a',
       'Scopes (1): tasks:read',
       '',
       'No project linked to current directory.',

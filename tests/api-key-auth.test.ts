@@ -110,7 +110,7 @@ describe('API-key authentication contract', () => {
   it('keeps scope checks advisory while the server remains authoritative', async () => {
     process.env.TASKHUB_API_TOKEN = 'thk_test_token';
     const scopeApi = {
-      get: vi.fn().mockResolvedValue({ scopes: ['tasks:read'] }),
+      get: vi.fn().mockResolvedValue({ key: { id: 'k', projectId: 'p', scopes: ['tasks:read'] } }),
     };
     const scopes = new ScopeChecker(scopeApi as unknown as ApiClient);
 
@@ -136,7 +136,7 @@ describe('API-key authentication contract', () => {
   it('does not let cached scopes bypass a confirmed project rejection', async () => {
     process.env.TASKHUB_API_TOKEN = 'thk_test_token';
     const scopeApi = {
-      get: vi.fn().mockResolvedValue({ scopes: ['projects:read'] }),
+      get: vi.fn().mockResolvedValue({ key: { id: 'k', projectId: 'p', scopes: ['projects:read'] } }),
     };
     const scopes = new ScopeChecker(scopeApi as unknown as ApiClient);
     await scopes.checkScope('projects:read');

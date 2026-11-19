@@ -40,8 +40,19 @@ export interface User {
   createdAt: string;
 }
 
-export interface McpScopesResponse {
-  scopes: string[];
+/** Response of GET /auth/whoami (metadata only; never contains a token). */
+export interface WhoAmI {
+  user: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    roles?: string[];
+    isActive: boolean;
+  };
+  authType: 'api-key' | 'jwt';
+  /** null when the identity is not an API key. */
+  key: { id: string; projectId: string; scopes: string[] } | null;
 }
 
 // ─── Context (.taskhub.json) ──────────────────────────────────────
