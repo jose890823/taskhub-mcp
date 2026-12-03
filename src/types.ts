@@ -276,3 +276,57 @@ export interface SearchResult {
   type: string;
   entity: Record<string, unknown>;
 }
+
+// ─── Requirements ─────────────────────────────────────────────────
+
+export interface RequirementProgress {
+  totalTasks: number;
+  completedTasks: number;
+  /** null when no task is linked ("no tasks", never 0 %). */
+  percent: number | null;
+  hasTasks: boolean;
+  isFullyCompleted: boolean;
+}
+
+export interface Requirement {
+  id: string;
+  projectId: string;
+  moduleId: string | null;
+  code: string;
+  type: 'functional' | 'non_functional';
+  title: string;
+  description: string | null;
+  acceptanceCriteria: string | null;
+  priority: string;
+  status: 'draft' | 'active' | 'done' | 'discarded';
+  position: number;
+  progress: RequirementProgress;
+}
+
+export interface RequirementDetail extends Requirement {
+  notesCount: number;
+  tasks: Array<{
+    id: string;
+    systemCode: string | null;
+    title: string;
+    completedAt: string | null;
+    status: { name: string; isCompleted: boolean } | null;
+  }>;
+}
+
+export interface RequirementsSummary {
+  projectId: string;
+  total: number;
+  done: number;
+  percentDone: number | null;
+  discarded: number;
+  byType: Record<'functional' | 'non_functional', { total: number; done: number }>;
+  withoutTasks: number;
+  fullyProgressed: number;
+}
+
+export interface RequirementImportResult {
+  totalFound: number;
+  created: Array<{ id: string; code: string; type: string; title: string }>;
+  skipped: Array<{ code: string; line: number; reason: string }>;
+}

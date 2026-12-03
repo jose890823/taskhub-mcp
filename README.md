@@ -207,6 +207,26 @@ configured independently; API keys are only for the MCP server and plugin.
 | `taskhub_context` | Show the linked project or safe discovery guidance |
 | `taskhub_connect` | Link by project UUID, slug, or system code; never accepts a token |
 
+### Requirements
+
+Requirements (RF/RNF) of the linked project. Progress counts linked tasks whose
+status is completed; a requirement without tasks shows "no tasks", never 0 %.
+A requirement is given by UUID or code (`RF-01`), a task by UUID or system code.
+
+| Tool | Scope | Description |
+|------|-------|-------------|
+| `taskhub_requirements_list` | `requirements:read` | List with status and progress; filters `type`, `status`, `search`, `hasTasks` |
+| `taskhub_requirements_summary` | `requirements:read` | Done count, RF/RNF totals, without tasks, all tasks completed |
+| `taskhub_requirement_get` | `requirements:read` | Detail with acceptance criteria and linked tasks |
+| `taskhub_task_requirements` | `requirements:read` | Requirements a task is linked to |
+| `taskhub_requirement_create` | `requirements:write` | Create; without `code` the next `RF-NN`/`RNF-NN` is assigned |
+| `taskhub_requirement_update` | `requirements:write` | Change title, description, criteria, status, priority or type |
+| `taskhub_requirement_link_tasks` | `requirements:write` | Link tasks; any status is allowed, only progress changes |
+| `taskhub_requirement_unlink_task` | `requirements:write` | Unlink a task |
+| `taskhub_requirements_import` | `requirements:write` | Import `RF-NN`/`RNF-NN` lines from Markdown; existing codes are skipped |
+
+The API key needs the `requirements:read` / `requirements:write` scopes (Admin `/api-keys`).
+
 The remaining tools manage organizations (list, members, invite), projects, tasks, comments,
 notifications, statuses, and activity. See `GUIA.md` for extension and request
 lifecycle details.

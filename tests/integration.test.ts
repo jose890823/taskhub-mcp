@@ -297,6 +297,7 @@ describe('tool to scope mapping', () => {
     'notifications:write', 'activity:read', 'search:read', 'projects:read', 'projects:write',
     'project-members:read', 'project-members:write', 'project-modules:read', 'project-modules:write',
     'task-statuses:read', 'task-statuses:write', 'organizations:read', 'invitations:read', 'invitations:write',
+    'requirements:read', 'requirements:write',
   ]);
 
   function mapToolScopes(): Record<string, string[]> {
@@ -329,6 +330,15 @@ describe('tool to scope mapping', () => {
       taskhub_project_info: ['projects:read'],
       taskhub_project_members: ['projects:read'],
       taskhub_whoami: [],
+      taskhub_requirements_list: ['requirements:read'],
+      taskhub_requirements_summary: ['requirements:read'],
+      taskhub_requirement_get: ['requirements:read'],
+      taskhub_task_requirements: ['requirements:read'],
+      taskhub_requirement_create: ['requirements:write'],
+      taskhub_requirement_update: ['requirements:write'],
+      taskhub_requirement_link_tasks: ['requirements:write'],
+      taskhub_requirement_unlink_task: ['requirements:write'],
+      taskhub_requirements_import: ['requirements:write'],
     });
   });
 

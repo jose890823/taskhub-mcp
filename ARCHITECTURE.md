@@ -194,6 +194,7 @@ comments:read       comments:write
 notifications:read  notifications:write
 invitations:read    invitations:write
 activity:read       search:read
+requirements:read   requirements:write
 ```
 
 Cached values are copied and expire after 5 minutes. `invalidateCache()` is
@@ -204,11 +205,11 @@ Cached scopes never bypass server validation, revocation, or project binding.
 
 ## Tool surface
 
-29 tools registered across 10 domain modules.
+39 tools registered across 11 domain modules.
 
 | Domain | Count | Tools |
 |--------|-------|-------|
-| Tasks | 9 | `tasks_list`, `tasks_my`, `tasks_daily`, `task_get`, `task_create`, `task_update`, `task_complete`, `task_delete`, `subtask_create` |
+| Tasks | 10 | `tasks_list`, `tasks_my`, `tasks_daily`, `task_get`, `task_create`, `task_update`, `task_complete`, `task_delete`, `subtask_create`, `task_ai_usage_record` |
 | Projects | 7 | `projects_list`, `project_info`, `project_create`, `project_invite`, `project_members`, `subproject_add`, `subproject_remove` |
 | Organizations | 3 | `orgs_list`, `org_invite`, `org_members` (organizations are created from the Admin dashboard only) |
 | Auth | 1 | `whoami` |
@@ -218,6 +219,7 @@ Cached scopes never bypass server validation, revocation, or project binding.
 | Activity | 1 | `daily_summary` |
 | Statuses | 1 | `statuses` |
 | Search | 1 | `search` |
+| Requirements | 9 | `requirements_list`, `requirements_summary`, `requirement_get`, `task_requirements`, `requirement_create`, `requirement_update`, `requirement_link_tasks`, `requirement_unlink_task`, `requirements_import` (requirement by UUID or code `RF-01`, task by UUID or system code) |
 
 ### Flexible identifiers
 

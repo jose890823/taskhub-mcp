@@ -13,6 +13,7 @@ import { registerCommentTools } from './comments.js';
 import { registerNotificationTools } from './notifications.js';
 import { registerActivityTools } from './activity.js';
 import { registerStatusTools } from './statuses.js';
+import { registerRequirementTools } from './requirements.js';
 
 export function registerAllTools(
   server: McpServer,
@@ -30,5 +31,6 @@ export function registerAllTools(
   registerCommentTools(server, api, scopes);          // 2 tools
   registerNotificationTools(server, api, scopes);     // 2 tools
   registerActivityTools(server, api, scopes);         // 1 tool
-  // Total: 28 tools
+  registerRequirementTools(server, api, scopes);      // 9 tools
+  // Total: 39 tools
 }
