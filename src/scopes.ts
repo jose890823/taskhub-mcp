@@ -6,6 +6,14 @@ import type { WhoAmI } from './types.js';
  * authenticated API key itself, read from `GET /auth/whoami` (`key.scopes`).
  * The server still enforces scopes on every route.
  */
+/** The API key lacks a scope a tool needs. Its message is safe to show: it names only the scope. */
+export class MissingScopeError extends Error {
+  constructor(readonly scope: string) {
+    super(`The API key does not include the required scope: ${scope}. Create or replace the key with that scope in Admin /api-keys.`);
+    this.name = 'MissingScopeError';
+  }
+}
+
 export class ScopeChecker {
   private readonly cache = new Map<string, { whoami: WhoAmI; cachedAt: number }>();
   private readonly TTL = 5 * 60 * 1000; // 5 minutes; advisory only
@@ -18,9 +26,7 @@ export class ScopeChecker {
     // the server is authoritative for that identity.
     if (scopes === null) return;
     if (!scopes.includes(scope)) {
-      throw new Error(
-        `The API key does not include the required scope: ${scope}. Create or replace the key with that scope in Admin /api-keys.`,
-      );
+      throw new MissingScopeError(scope);
     }
   }
 

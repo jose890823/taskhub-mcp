@@ -1,6 +1,7 @@
 import type { Task, TaskStatus, Project, ProjectMember, Organization, Comment, Notification, TaskAiUsageSummary } from '../types.js';
 import { ApiError, AuthRequiredError } from '../api-client.js';
 import { htmlToPlain } from '../markdown.js';
+import { MissingScopeError } from '../scopes.js';
 
 export const DIAGNOSTIC_ENDPOINT_LABEL = 'configured endpoint';
 const GENERIC_ERROR_MESSAGE = 'TaskHub request failed. Check your configuration and try again.';
@@ -25,7 +26,7 @@ export function textResult(text: string): { content: Array<{ type: 'text'; text:
 }
 
 export function errorResult(error: unknown): { content: Array<{ type: 'text'; text: string }>; isError: true } {
-  const msg = error instanceof ApiError || error instanceof AuthRequiredError
+  const msg = error instanceof ApiError || error instanceof AuthRequiredError || error instanceof MissingScopeError
     ? error.message
     : typeof error === 'string' && !/(authorization|bearer|password|token|https?:\/\/)/i.test(error)
       ? error
