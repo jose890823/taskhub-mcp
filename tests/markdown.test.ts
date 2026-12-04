@@ -109,3 +109,15 @@ describe('task tools send Markdown as HTML and report the saved task', () => {
     expect(api.post.mock.calls[1][1].content).toBe('<p>Listo: <code>ok</code></p>');
   });
 });
+
+describe('the stored task names its status', () => {
+  it('looks the status up by id when the task comes without it', async () => {
+    const { api, call } = setup();
+    api.patch.mockResolvedValue({ id: 't1' });
+    api.get.mockImplementation(async (path: string) => (path.startsWith('/projects/p1/statuses')
+      ? [{ id: 's9', name: 'En revision' }]
+      : { ...full, status: undefined, statusId: 's9', projectId: 'p1' }));
+    const res = await call('taskhub_task_update', { taskId: 'TSK-1', statusId: 's9' });
+    expect(res.content[0].text).toContain('Status: En revision');
+  });
+});

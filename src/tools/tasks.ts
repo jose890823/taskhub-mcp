@@ -47,8 +47,19 @@ const toStored = (text: string | undefined): string | undefined => (text === und
  */
 async function storedTask(api: ApiClient, partial: Task, idOrCode: string, params: Record<string, string | undefined>): Promise<Task> {
   try {
-    const full = await api.get<Task>(scopedPath(`/tasks/${encodeURIComponent(partial?.id ?? idOrCode)}`, params));
-    return full?.title ? full : { ...full, ...partial };
+    const fetched = await api.get<Task>(scopedPath(`/tasks/${encodeURIComponent(partial?.id ?? idOrCode)}`, params));
+    const task = fetched?.title ? fetched : { ...fetched, ...partial };
+    if (!task.status && task.statusId) {
+      try {
+        const list = await api.get<TaskStatus[]>(
+          task.projectId ? `/projects/${task.projectId}/statuses` : '/task-statuses/global',
+          task.projectId ? { projectId: task.projectId } : {},
+        );
+        const status = (Array.isArray(list) ? list : []).find((s) => s.id === task.statusId);
+        if (status) task.status = status;
+      } catch { /* the status name is only shown, never required */ }
+    }
+    return task;
   } catch {
     return partial;
   }
