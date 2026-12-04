@@ -11,22 +11,58 @@ const escape = (text: string): string =>
 
 const SAFE_URL = /^(https?:\/\/|mailto:)/i;
 
-/** Inline Markdown (code, links, bold, italic, strikethrough) on one escaped line. */
-function inline(text: string): string {
-  const codes: string[] = [];
-  let out = escape(text).replace(/`([^`]+)`/g, (_m, code: string) => {
-    codes.push(`<code>${code}</code>`);
-    return `\u0000${codes.length - 1}\u0000`;
-  });
-  out = out
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label: string, url: string) =>
-      (SAFE_URL.test(url) ? `<a href="${url}">${label}</a>` : m))
+/** Bold, italic and strikethrough on escaped text. */
+function emphasis(text: string): string {
+  return text
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/__(.+?)__/g, '<strong>$1</strong>')
     .replace(/(^|[^\w*])\*(?!\s)(.+?)(?<!\s)\*(?!\w)/g, '$1<em>$2</em>')
     .replace(/(^|[^\w])_(?!\s)(.+?)(?<!\s)_(?!\w)/g, '$1<em>$2</em>')
     .replace(/~~(.+?)~~/g, '<s>$1</s>');
-  return out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => codes[Number(i)]);
+}
+
+/**
+ * Inline Markdown on one line. Code, links and bare URLs are set aside before
+ * emphasis runs, so a `_` or `*` inside them never becomes markup.
+ */
+function inline(text: string): string {
+  const held: string[] = [];
+  const hold = (html: string) => `\u0000${held.push(html) - 1}\u0000`;
+  let out = escape(text)
+    .replace(/`([^`]+)`/g, (_m, code: string) => hold(`<code>${code}</code>`))
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label: string, url: string) =>
+      (SAFE_URL.test(url) ? hold(`<a href="${url}">${emphasis(label)}</a>`) : m))
+    .replace(/\bhttps?:\/\/[^\s<]+/g, (url) => hold(url));
+  out = emphasis(out);
+  while (/\u0000\d+\u0000/.test(out)) out = out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => held[Number(i)]);
+  return out;
+}
+
+const ALLOWED_TAGS = new Set(['p', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'strong', 'em', 'b', 'i',
+  'u', 's', 'a', 'code', 'pre', 'blockquote', 'hr', 'span', 'div', 'table', 'thead', 'tbody', 'tr', 'th', 'td']);
+const DROPPED_WITH_CONTENT = /<(script|style|iframe|object|embed|svg|math|template|noscript)\b[\s\S]*?<\/\1\s*>/gi;
+const TAG = /<(\/?)([a-zA-Z][\w-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
+
+/**
+ * HTML given as is, reduced to formatting tags: no scripts, styles, event
+ * handlers or attributes, except an http(s)/mailto href on links. Anything
+ * that is not a recognised tag is escaped.
+ */
+export function sanitizeHtml(html: string): string {
+  const held: string[] = [];
+  const hold = (tag: string) => `\u0000${held.push(tag) - 1}\u0000`;
+  const out = html.replace(DROPPED_WITH_CONTENT, '').replace(TAG, (_m, closing: string, name: string, attrs: string) => {
+    const tag = name.toLowerCase();
+    if (!ALLOWED_TAGS.has(tag)) return '';
+    if (closing) return hold(`</${tag}>`);
+    if (tag === 'a') {
+      const href = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs);
+      const url = href ? (href[1] ?? href[2] ?? href[3]).trim() : '';
+      return hold(SAFE_URL.test(url) ? `<a href="${url.replace(/"/g, '&quot;')}">` : '<a>');
+    }
+    return hold(`<${tag}>`);
+  });
+  return out.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\u0000(\d+)\u0000/g, (_m, i: string) => held[Number(i)]);
 }
 
 const BULLET = /^\s*[-*+]\s+(.*)$/;
@@ -40,12 +76,12 @@ function listItem(text: string): string {
 }
 
 /**
- * Markdown to HTML. Text that already contains HTML markup is returned as is,
- * so callers can pass either; blank text becomes "".
+ * Markdown to HTML. Text that already starts with an HTML block tag is only
+ * sanitized, so callers can pass either; blank text becomes "".
  */
 export function markdownToHtml(text: string): string {
   if (!text?.trim()) return '';
-  if (HTML_START.test(text)) return text;
+  if (HTML_START.test(text)) return sanitizeHtml(text);
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const html: string[] = [];
   let i = 0;

@@ -23,7 +23,7 @@ async function main() {
 
   const server = new McpServer({
     name: 'taskhub-mcp',
-    version: '1.2.0',
+    version: '1.2.1',
   });
 
   registerAllTools(server, auth, api, scopeChecker);

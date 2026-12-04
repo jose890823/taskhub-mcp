@@ -126,6 +126,27 @@ export function formatMember(m: ProjectMember): string {
   return `  - ${name} (${m.user.email}) — ${m.role} [userId: ${m.user.id}]`;
 }
 
+/**
+ * The items of a list response, whichever shape it has: a plain array, the
+ * envelope's array with `__pagination`, or `{ data: [...], total }` (what
+ * GET /tasks returns). Unknown shapes give no items.
+ */
+export function listItems<T>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[];
+  const inner = (data as { data?: unknown } | null)?.data;
+  return Array.isArray(inner) ? (inner as T[]) : [];
+}
+
+/** The page line of a list response; `{ data, total }` uses the requested page and limit. */
+export function listPageInfo(data: unknown, page = 1, limit = 20): string {
+  const total = (data as { total?: unknown } | null)?.total;
+  if (!Array.isArray(data) && typeof total === 'number') {
+    const pages = Math.max(1, Math.ceil(total / limit));
+    return pages > 1 || total > limit ? `\n--- Page ${page}/${pages} (${total} total) ---` : '';
+  }
+  return paginationInfo(data);
+}
+
 export function paginationInfo(data: unknown): string {
   const d = data as Record<string, unknown>;
   const p = d.__pagination as Record<string, number> | undefined;

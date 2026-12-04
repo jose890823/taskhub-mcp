@@ -1,6 +1,6 @@
 {
   "name": "taskhub-mcp",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "MCP Server for TaskHub — full platform control via Claude Code",
   "type": "module",
   "main": "./dist/index.js",

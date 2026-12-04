@@ -237,11 +237,16 @@ Task and subtask descriptions (`taskhub_task_create`, `taskhub_task_update`,
 `taskhub_subtask_create`) and comments (`taskhub_comment_add`) accept Markdown: headings,
 paragraphs, `- ` and `1. ` lists, `- [ ]` checklists, `**bold**`, `_italic_`, `` `code` ``,
 fenced code blocks, quotes and `http(s)` links. The server stores it as HTML, the same format
-the Admin's editor writes, so the Admin and the panels show it formatted. Raw markup is escaped;
-text that already starts with an HTML block tag is stored unchanged.
+the Admin's editor writes, so the Admin and the panels show it formatted. Raw markup is escaped,
+and `_` or `*` inside links and URLs never become emphasis. Text that already starts with an HTML
+block tag is kept, reduced to formatting tags: scripts, styles, event handlers and other attributes
+are removed, and links keep only an `http(s)`/`mailto` href.
 
 After creating, updating or completing a task, the tools re-read it and show the stored task,
 with its status, project and assignees.
+
+`taskhub_tasks_list` and the title search of `taskhub_task_get` read the paginated
+`{ data, total }` answer of `GET /tasks`, and show the page and the total.
 
 ## Development and verification
 

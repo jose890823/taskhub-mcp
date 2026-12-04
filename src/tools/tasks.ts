@@ -11,6 +11,8 @@ import {
   formatTask,
   formatTaskList,
   paginationInfo,
+  listItems,
+  listPageInfo,
   formatTaskAiUsageSummary,
 } from './helpers.js';
 
@@ -48,21 +50,25 @@ const toStored = (text: string | undefined): string | undefined => (text === und
 async function storedTask(api: ApiClient, partial: Task, idOrCode: string, params: Record<string, string | undefined>): Promise<Task> {
   try {
     const fetched = await api.get<Task>(scopedPath(`/tasks/${encodeURIComponent(partial?.id ?? idOrCode)}`, params));
-    const task = fetched?.title ? fetched : { ...fetched, ...partial };
-    if (!task.status && task.statusId) {
-      try {
-        const list = await api.get<TaskStatus[]>(
-          task.projectId ? `/projects/${task.projectId}/statuses` : '/task-statuses/global',
-          task.projectId ? { projectId: task.projectId } : {},
-        );
-        const status = (Array.isArray(list) ? list : []).find((s) => s.id === task.statusId);
-        if (status) task.status = status;
-      } catch { /* the status name is only shown, never required */ }
-    }
-    return task;
+    return await withStatus(api, fetched?.title ? fetched : { ...fetched, ...partial });
   } catch {
     return partial;
   }
+}
+
+/** The task with its status attached: GET /tasks/:id gives only the status id. */
+async function withStatus(api: ApiClient, task: Task): Promise<Task> {
+  if (!task?.status && task?.statusId) {
+    try {
+      const list = await api.get<TaskStatus[]>(
+        task.projectId ? `/projects/${task.projectId}/statuses` : '/task-statuses/global',
+        task.projectId ? { projectId: task.projectId } : {},
+      );
+      const status = (Array.isArray(list) ? list : []).find((s) => s.id === task.statusId);
+      if (status) task.status = status;
+    } catch { /* the status name is only shown, never required */ }
+  }
+  return task;
 }
 
 export function registerTaskTools(
@@ -98,7 +104,7 @@ export function registerTaskTools(
         }, type === 'daily');
 
         const tasks = await api.get<Task[]>('/tasks', params);
-        const arr = Array.isArray(tasks) ? tasks : [];
+        const arr = listItems<Task>(tasks);
 
         let header = '';
         if (!projectId && ctx && context.projectId) {
@@ -106,7 +112,7 @@ export function registerTaskTools(
           header = `[Auto-filtered by linked project: ${activeName}]\n\n`;
         }
 
-        return textResult(header + formatTaskList(arr) + paginationInfo(tasks));
+        return textResult(header + formatTaskList(arr) + listPageInfo(tasks, page ?? 1, limit ?? 20));
       } catch (e) {
         return errorResult(e);
       }
@@ -125,7 +131,7 @@ export function registerTaskTools(
         await scopes.checkScope('tasks:read');
         const { params } = projectRequest({ type }, type === 'daily');
         const tasks = await api.get<Task[]>('/tasks/my', params);
-        const arr = Array.isArray(tasks) ? tasks : [];
+        const arr = listItems<Task>(tasks);
         return textResult(formatTaskList(arr) + paginationInfo(tasks));
       } catch (e) {
         return errorResult(e);
@@ -145,7 +151,7 @@ export function registerTaskTools(
         await scopes.checkScope('tasks:read');
         const { params } = projectRequest({ date }, true);
         const tasks = await api.get<Task[]>('/tasks/daily', params);
-        const arr = Array.isArray(tasks) ? tasks : [];
+        const arr = listItems<Task>(tasks);
         const dateStr = date || new Date().toISOString().split('T')[0];
         return textResult(
           `Daily tasks for ${dateStr}:\n\n` +
@@ -176,12 +182,12 @@ export function registerTaskTools(
 
         if (isDirectId) {
           const task = await api.get<Task>(`/tasks/${identifier}`, params);
-          return textResult(formatTask(task));
+          return textResult(formatTask(await withStatus(api, task)));
         }
 
         // Otherwise, search by title in project tasks
         const tasks = await api.get<Task[]>('/tasks', { ...params, limit: '50' });
-        const arr = Array.isArray(tasks) ? tasks : [];
+        const arr = listItems<Task>(tasks);
 
         const term = identifier.toLowerCase();
         const matches = arr.filter(t =>
@@ -195,7 +201,7 @@ export function registerTaskTools(
         if (matches.length === 1) {
           // Fetch full detail for the single match
           const task = await api.get<Task>(`/tasks/${matches[0].id}`, params);
-          return textResult(formatTask(task));
+          return textResult(formatTask(await withStatus(api, task)));
         }
 
         // Multiple matches — show list for user to pick

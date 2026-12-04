@@ -121,3 +121,60 @@ describe('the stored task names its status', () => {
     expect(res.content[0].text).toContain('Status: En revision');
   });
 });
+
+describe('links keep their URL intact', () => {
+  it('does not read _ or * inside a URL as emphasis', () => {
+    expect(markdownToHtml('[doc](https://x.com/a_b_c/d*e*f) y https://y.com/x_y_z'))
+      .toBe('<p><a href="https://x.com/a_b_c/d*e*f">doc</a> y https://y.com/x_y_z</p>');
+    expect(markdownToHtml('[doc](https://x.com/_a_/*b*/__c__) y https://y.com/_x_'))
+      .toBe('<p><a href="https://x.com/_a_/*b*/__c__">doc</a> y https://y.com/_x_</p>');
+  });
+  it('still formats the link label', () => {
+    expect(markdownToHtml('[**guía**](https://x.com/g)')).toBe('<p><a href="https://x.com/g"><strong>guía</strong></a></p>');
+  });
+});
+
+describe('HTML given as is is cleaned', () => {
+  it('keeps formatting tags and drops scripts, handlers and unsafe links', () => {
+    expect(markdownToHtml('<p onclick="x()">Hola <strong>mundo</strong><script>alert(1)</script></p><iframe src="https://e.vil"></iframe>'
+      + '<p><a href="javascript:alert(1)">a</a> <a href="https://ok.com" target="_blank">b</a><img src=x onerror=alert(1)></p>'))
+      .toBe('<p>Hola <strong>mundo</strong></p><p><a>a</a> <a href="https://ok.com">b</a></p>');
+  });
+});
+
+describe('task lists come wrapped as { data, total }', () => {
+  it('tasks_list shows the tasks and the page', async () => {
+    const { api, call } = setup();
+    api.get.mockResolvedValue({ data: [full], total: 25 });
+    const res = await call('taskhub_tasks_list', { page: 2, limit: 10 });
+    expect(res.content[0].text).toContain('[TSK-1] Real title');
+    expect(res.content[0].text).toContain('Page 2/3 (25 total)');
+  });
+  it('task_get finds a task by name in the wrapped list', async () => {
+    const { api, call } = setup();
+    api.get.mockImplementation(async (path: string) => {
+      if (path === '/tasks') return { data: [full, { ...full, id: 't2', systemCode: 'TSK-2', title: 'Otra' }], total: 2 };
+      if (path === '/tasks/t1') return full;
+      throw new Error('not found');
+    });
+    const res = await call('taskhub_task_get', { identifier: 'real' });
+    expect(res.content[0].text).toContain('[TSK-1] Real title');
+  });
+  it('a plain array still works', async () => {
+    const { api, call } = setup();
+    api.get.mockResolvedValue([full]);
+    const res = await call('taskhub_tasks_my', {});
+    expect(res.content[0].text).toContain('[TSK-1] Real title');
+  });
+});
+
+describe('task_get names the status', () => {
+  it('by code', async () => {
+    const { api, call } = setup();
+    api.get.mockImplementation(async (path: string) => (path.startsWith('/projects/p1/statuses')
+      ? [{ id: 's9', name: 'Por hacer' }]
+      : { ...full, status: undefined, statusId: 's9', projectId: 'p1' }));
+    const res = await call('taskhub_task_get', { identifier: 'TSK-1' });
+    expect(res.content[0].text).toContain('Status: Por hacer');
+  });
+});
