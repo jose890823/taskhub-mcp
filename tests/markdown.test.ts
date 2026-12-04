@@ -196,3 +196,25 @@ describe('comment tools accept a task code', () => {
     expect(api.get).not.toHaveBeenCalled();
   });
 });
+
+describe('task lists name each status', () => {
+  it('looks up each project once, and the global statuses for personal tasks', async () => {
+    const { api, call } = setup();
+    api.get.mockImplementation(async (path: string) => {
+      if (path === '/tasks') return { data: [
+        { ...full, id: 'a', systemCode: 'TSK-A', status: undefined, statusId: 's1', projectId: 'p1' },
+        { ...full, id: 'b', systemCode: 'TSK-B', status: undefined, statusId: 's2', projectId: 'p1' },
+        { ...full, id: 'c', systemCode: 'TSK-C', status: undefined, statusId: 'g1', projectId: null },
+      ], total: 3 };
+      if (path === '/projects/p1/statuses') return [{ id: 's1', name: 'Por hacer' }, { id: 's2', name: 'Hecho' }];
+      if (path === '/task-statuses/global') return [{ id: 'g1', name: 'Global' }];
+      return [];
+    });
+    const res = await call('taskhub_tasks_list', {});
+    const text = res.content[0].text;
+    expect(text).toMatch(/TSK-A[\s\S]*Status: Por hacer/);
+    expect(text).toMatch(/TSK-B[\s\S]*Status: Hecho/);
+    expect(text).toMatch(/TSK-C[\s\S]*Status: Global/);
+    expect(api.get.mock.calls.filter(([p]) => p === '/projects/p1/statuses')).toHaveLength(1);
+  });
+});

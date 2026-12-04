@@ -56,20 +56,36 @@ async function storedTask(api: ApiClient, partial: Task, idOrCode: string, param
   }
 }
 
-/** The task with its status attached: GET /tasks/:id gives only the status id. */
-async function withStatus(api: ApiClient, task: Task): Promise<Task> {
-  if (!task?.status && task?.statusId) {
-    try {
-      const list = await api.get<TaskStatus[]>(
-        task.projectId ? `/projects/${task.projectId}/statuses` : '/task-statuses/global',
-        task.projectId ? { projectId: task.projectId } : {},
-      );
-      const status = (Array.isArray(list) ? list : []).find((s) => s.id === task.statusId);
-      if (status) task.status = status;
-    } catch { /* the status name is only shown, never required */ }
+/** A project's statuses (the global ones for personal tasks); [] when they cannot be read. */
+async function statusesOf(api: ApiClient, projectId: string | null | undefined): Promise<TaskStatus[]> {
+  try {
+    const list = await api.get<TaskStatus[]>(
+      projectId ? `/projects/${projectId}/statuses` : '/task-statuses/global',
+      projectId ? { projectId } : {},
+    );
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return []; // the status name is only shown, never required
   }
-  return task;
 }
+
+/**
+ * The tasks with their status attached: the API gives only the status id.
+ * Each project's statuses are read once.
+ */
+async function withStatuses(api: ApiClient, tasks: Task[]): Promise<Task[]> {
+  const lists = new Map<string, Promise<TaskStatus[]>>();
+  for (const task of tasks) {
+    if (!task || task.status || !task.statusId) continue;
+    const key = task.projectId ?? '';
+    if (!lists.has(key)) lists.set(key, statusesOf(api, task.projectId));
+    const status = (await lists.get(key)!).find((s) => s.id === task.statusId);
+    if (status) task.status = status;
+  }
+  return tasks;
+}
+
+const withStatus = async (api: ApiClient, task: Task): Promise<Task> => (await withStatuses(api, [task]))[0];
 
 export function registerTaskTools(
   server: McpServer,
@@ -104,7 +120,7 @@ export function registerTaskTools(
         }, type === 'daily');
 
         const tasks = await api.get<Task[]>('/tasks', params);
-        const arr = listItems<Task>(tasks);
+        const arr = await withStatuses(api, listItems<Task>(tasks));
 
         let header = '';
         if (!projectId && ctx && context.projectId) {
@@ -131,7 +147,7 @@ export function registerTaskTools(
         await scopes.checkScope('tasks:read');
         const { params } = projectRequest({ type }, type === 'daily');
         const tasks = await api.get<Task[]>('/tasks/my', params);
-        const arr = listItems<Task>(tasks);
+        const arr = await withStatuses(api, listItems<Task>(tasks));
         return textResult(formatTaskList(arr) + paginationInfo(tasks));
       } catch (e) {
         return errorResult(e);
@@ -151,7 +167,7 @@ export function registerTaskTools(
         await scopes.checkScope('tasks:read');
         const { params } = projectRequest({ date }, true);
         const tasks = await api.get<Task[]>('/tasks/daily', params);
-        const arr = listItems<Task>(tasks);
+        const arr = await withStatuses(api, listItems<Task>(tasks));
         const dateStr = date || new Date().toISOString().split('T')[0];
         return textResult(
           `Daily tasks for ${dateStr}:\n\n` +
@@ -187,7 +203,7 @@ export function registerTaskTools(
 
         // Otherwise, search by title in project tasks
         const tasks = await api.get<Task[]>('/tasks', { ...params, limit: '50' });
-        const arr = listItems<Task>(tasks);
+        const arr = await withStatuses(api, listItems<Task>(tasks));
 
         const term = identifier.toLowerCase();
         const matches = arr.filter(t =>
