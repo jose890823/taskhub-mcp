@@ -193,6 +193,8 @@ export interface Task {
   project?: { id: string; name: string; slug: string };
   parentId: string | null;
   assignees?: TaskAssignee[];
+  /** Who created the task (backends before this field omit it). */
+  createdBy?: PersonRef | null;
   scheduledDate: string | null;
   dueDate: string | null;
   completedAt: string | null;
@@ -214,6 +216,15 @@ export interface TaskAssignee {
   firstName?: string;
   lastName?: string;
   email?: string;
+  /** Who assigned this person; null on assignments older than the record. */
+  assignedBy?: PersonRef | null;
+}
+
+/** A person beside a task: who created it, or who assigned someone. */
+export interface PersonRef {
+  id: string;
+  firstName: string;
+  lastName: string;
 }
 
 // ─── Comments ─────────────────────────────────────────────────────

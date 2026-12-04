@@ -42,9 +42,16 @@ export function formatTask(t: Task): string {
     `  Type: ${t.type} | Priority: ${t.priority} | Status: ${t.status?.name || 'N/A'}`,
   ];
   if (t.project) parts.push(`  Project: ${t.project.name}`);
+  const creator = t.createdBy ? `${t.createdBy.firstName} ${t.createdBy.lastName}`.trim() : null;
+  if (creator) parts.push(`  Created by: ${creator}`);
   if (t.assignees?.length) {
     const names = t.assignees
-      .map(a => a.user ? `${a.user.firstName} ${a.user.lastName}` : a.firstName ? `${a.firstName} ${a.lastName}` : 'Unknown')
+      .map((a) => {
+        const name = a.user ? `${a.user.firstName} ${a.user.lastName}` : a.firstName ? `${a.firstName} ${a.lastName}` : 'Unknown';
+        // Assignments older than the record have no assigner: the creator stands in.
+        const by = a.assignedBy ? `${a.assignedBy.firstName} ${a.assignedBy.lastName}`.trim() : creator;
+        return by ? `${name} (by ${by})` : name;
+      })
       .join(', ');
     parts.push(`  Assigned: ${names}`);
   }
