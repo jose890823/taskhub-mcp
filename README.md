@@ -247,6 +247,7 @@ with its status, project and assignees.
 
 `taskhub_tasks_list` and the title search of `taskhub_task_get` read the paginated
 `{ data, total }` answer of `GET /tasks`, and show the page and the total.
+The comment tools accept the task's UUID or its `TSK-…` code.
 
 ## Development and verification
 

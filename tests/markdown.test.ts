@@ -178,3 +178,21 @@ describe('task_get names the status', () => {
     expect(res.content[0].text).toContain('Status: Por hacer');
   });
 });
+
+describe('comment tools accept a task code', () => {
+  it('resolves TSK-… to the task id before adding or listing', async () => {
+    const { api, call } = setup();
+    api.get.mockImplementation(async (path: string) => (path.startsWith('/tasks/TSK-9') ? { id: '11111111-2222-4333-8444-555555555555' } : []));
+    api.post.mockResolvedValue({ content: '<p>x</p>', author: { firstName: 'A', lastName: 'B' }, createdAt: 'now' });
+    await call('taskhub_comment_add', { taskId: 'TSK-9', content: 'x' });
+    expect(api.post.mock.calls[0][1].taskId).toBe('11111111-2222-4333-8444-555555555555');
+    await call('taskhub_comments', { taskId: 'TSK-9' });
+    expect(api.get.mock.calls.at(-1)[0]).toBe('/comments/task/11111111-2222-4333-8444-555555555555');
+  });
+  it('uses a UUID as is', async () => {
+    const { api, call } = setup();
+    api.post.mockResolvedValue({ content: '<p>x</p>', author: null, createdAt: 'now' });
+    await call('taskhub_comment_add', { taskId: '11111111-2222-4333-8444-555555555555', content: 'x' });
+    expect(api.get).not.toHaveBeenCalled();
+  });
+});

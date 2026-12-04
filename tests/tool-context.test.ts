@@ -231,8 +231,8 @@ describe('project-bound tool context', () => {
     registerActivityTools(server as never, api as never, scopes as never);
     registerSearchTools(server as never, api as never, scopes as never);
 
-    await server.handlers.get('taskhub_comments')!({ taskId: 'task-1' });
-    expect(api.get).toHaveBeenCalledWith('/comments/task/task-1', { projectId: 'project-a' });
+    await server.handlers.get('taskhub_comments')!({ taskId: '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d' });
+    expect(api.get).toHaveBeenCalledWith('/comments/task/7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', { projectId: 'project-a' });
 
     await server.handlers.get('taskhub_notifications')!({ page: 2, limit: 10 });
     expect(api.get).toHaveBeenCalledWith('/v1/notifications', {
@@ -259,9 +259,9 @@ describe('project-bound tool context', () => {
     registerCommentTools(server as never, api as never, scopes as never);
     registerNotificationTools(server as never, api as never, scopes as never);
 
-    await server.handlers.get('taskhub_comment_add')!({ taskId: 'task-1', content: 'Update' });
+    await server.handlers.get('taskhub_comment_add')!({ taskId: '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', content: 'Update' });
     expect(api.post).toHaveBeenCalledWith('/comments?projectId=project-a', {
-      taskId: 'task-1',
+      taskId: '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
       content: '<p>Update</p>',
     });
 
@@ -333,7 +333,7 @@ describe('project-bound tool context', () => {
     };
 
     for (const [register, toolName, input] of [
-      [registerCommentTools, 'taskhub_comments', { taskId: 'task-1' }],
+      [registerCommentTools, 'taskhub_comments', { taskId: '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d' }],
       [registerNotificationTools, 'taskhub_notifications', {}],
       [registerActivityTools, 'taskhub_daily_summary', { date: '2026-09-17' }],
       [registerSearchTools, 'taskhub_search', { code: 'TSK-1' }],
