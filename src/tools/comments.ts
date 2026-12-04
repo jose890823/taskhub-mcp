@@ -5,6 +5,7 @@ import type { ScopeChecker } from '../scopes.js';
 import type { Comment } from '../types.js';
 import { getRequestContext, readContext, withProjectContext } from '../context.js';
 import { textResult, errorResult, formatComment } from './helpers.js';
+import { markdownToHtml } from '../markdown.js';
 
 function projectRequest() {
   const linked = readContext();
@@ -52,7 +53,7 @@ export function registerCommentTools(
     'Add a comment to a task.',
     {
       taskId: z.string().describe('Task UUID'),
-      content: z.string().describe('Comment text'),
+      content: z.string().describe('Comment text, in Markdown (**bold**, "- " bullets, `code`); stored as formatted text.'),
     },
     async ({ taskId, content }) => {
       try {
@@ -60,7 +61,7 @@ export function registerCommentTools(
         const params = projectRequest();
         const comment = await api.post<Comment>(scopedPath('/comments', params), {
           taskId,
-          content,
+          content: markdownToHtml(content),
         });
         return textResult(`Comment added:\n${formatComment(comment)}`);
       } catch (e) {

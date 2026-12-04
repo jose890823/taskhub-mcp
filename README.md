@@ -231,6 +231,18 @@ The remaining tools manage organizations (list, members, invite), projects, task
 notifications, statuses, and activity. See `GUIA.md` for extension and request
 lifecycle details.
 
+### Formatted descriptions and comments
+
+Task and subtask descriptions (`taskhub_task_create`, `taskhub_task_update`,
+`taskhub_subtask_create`) and comments (`taskhub_comment_add`) accept Markdown: headings,
+paragraphs, `- ` and `1. ` lists, `- [ ]` checklists, `**bold**`, `_italic_`, `` `code` ``,
+fenced code blocks, quotes and `http(s)` links. The server stores it as HTML, the same format
+the Admin's editor writes, so the Admin and the panels show it formatted. Raw markup is escaped;
+text that already starts with an HTML block tag is stored unchanged.
+
+After creating, updating or completing a task, the tools re-read it and show the stored task,
+with its status, project and assignees.
+
 ## Development and verification
 
 ```bash

@@ -1,5 +1,6 @@
 import type { Task, TaskStatus, Project, ProjectMember, Organization, Comment, Notification, TaskAiUsageSummary } from '../types.js';
 import { ApiError, AuthRequiredError } from '../api-client.js';
+import { htmlToPlain } from '../markdown.js';
 
 export const DIAGNOSTIC_ENDPOINT_LABEL = 'configured endpoint';
 const GENERIC_ERROR_MESSAGE = 'TaskHub request failed. Check your configuration and try again.';
@@ -49,7 +50,10 @@ export function formatTask(t: Task): string {
   if (t.dueDate) parts.push(`  Due: ${t.dueDate}`);
   if (t.scheduledDate) parts.push(`  Scheduled: ${t.scheduledDate}`);
   if (t.completedAt) parts.push(`  Completed: ${t.completedAt}`);
-  if (t.description) parts.push(`  Description: ${t.description.substring(0, 200)}${t.description.length > 200 ? '...' : ''}`);
+  if (t.description) {
+    const text = htmlToPlain(t.description).replace(/\n/g, ' | ');
+    parts.push(`  Description: ${text.substring(0, 200)}${text.length > 200 ? '...' : ''}`);
+  }
   if (t.aiUsage) parts.push(formatTaskAiUsageSummary(t.aiUsage));
   return parts.join('\n');
 }
@@ -96,7 +100,7 @@ export function formatOrg(o: Organization): string {
 
 export function formatComment(c: Comment): string {
   const author = c.user ? `${c.user.firstName} ${c.user.lastName}` : 'Unknown';
-  return `[${c.createdAt}] ${author}:\n  ${c.content}`;
+  return `[${c.createdAt}] ${author}:\n  ${htmlToPlain(c.content ?? '').replace(/\n/g, '\n  ')}`;
 }
 
 export function formatNotification(n: Notification): string {

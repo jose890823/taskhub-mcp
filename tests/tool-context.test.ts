@@ -262,7 +262,7 @@ describe('project-bound tool context', () => {
     await server.handlers.get('taskhub_comment_add')!({ taskId: 'task-1', content: 'Update' });
     expect(api.post).toHaveBeenCalledWith('/comments?projectId=project-a', {
       taskId: 'task-1',
-      content: 'Update',
+      content: '<p>Update</p>',
     });
 
     await server.handlers.get('taskhub_notification_read')!({ notificationId: 'notification-1' });

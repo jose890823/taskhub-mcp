@@ -4,6 +4,7 @@ import type { ApiClient } from '../api-client.js';
 import type { ScopeChecker } from '../scopes.js';
 import type { Task, TaskAiUsageSummary, TaskStatus, ProjectDetail } from '../types.js';
 import { getRequestContext, readContext, withProjectContext } from '../context.js';
+import { markdownToHtml } from '../markdown.js';
 import {
   textResult,
   errorResult,
@@ -30,6 +31,27 @@ function projectRequest(
 
 function scopedPath(path: string, params: Record<string, string | undefined>): string {
   return params.projectId ? `${path}?projectId=${encodeURIComponent(params.projectId)}` : path;
+}
+
+const DESCRIPTION_HELP =
+  'Markdown, stored as formatted text the panels render: start with one line saying what and why, '
+  + 'then short sections ("## Qué hacer", "## Criterios de aceptación") with "- " bullets, '
+  + '**bold** for key terms, `code` for names, paths and commands.';
+
+/** A description as stored: Markdown becomes HTML; undefined stays undefined (no change). */
+const toStored = (text: string | undefined): string | undefined => (text === undefined ? undefined : markdownToHtml(text));
+
+/**
+ * The task as stored, with its status, project and assignees. Create and
+ * update answer with only part of it; on failure the partial one is used.
+ */
+async function storedTask(api: ApiClient, partial: Task, idOrCode: string, params: Record<string, string | undefined>): Promise<Task> {
+  try {
+    const full = await api.get<Task>(scopedPath(`/tasks/${encodeURIComponent(partial?.id ?? idOrCode)}`, params));
+    return full?.title ? full : { ...full, ...partial };
+  } catch {
+    return partial;
+  }
 }
 
 export function registerTaskTools(
@@ -183,7 +205,7 @@ export function registerTaskTools(
     'Create a new task. IMPORTANT: Before calling this tool, ALWAYS ask the user to confirm: (1) whether this is a "project" task or a "daily" routine task, and (2) confirm the linked project context. When a project is linked via .taskhub.json, ALL tasks (project and daily) are associated to it by default. Only omit projectId if the user explicitly says the task is not related to any project. If projectId differs from the linked project, a warning is shown.',
     {
       title: z.string().describe('Task title'),
-      description: z.string().optional().describe('Task description'),
+      description: z.string().optional().describe(`Task description. ${DESCRIPTION_HELP}`),
       type: z.enum(['project', 'daily']).default('project').describe('Task type'),
       priority: z.enum(['low', 'medium', 'high', 'urgent']).default('medium').describe('Task priority'),
       projectId: z.string().optional().describe('Project UUID (auto-detected for project tasks)'),
@@ -199,7 +221,7 @@ export function registerTaskTools(
 
         const body: Record<string, unknown> = {
           title,
-          description,
+          description: toStored(description),
           type,
           priority,
           projectId: params.projectId,
@@ -209,7 +231,8 @@ export function registerTaskTools(
           assignedToIds,
         };
 
-        const task = await api.post<Task>(scopedPath('/tasks', params), body);
+        const created = await api.post<Task>(scopedPath('/tasks', params), body);
+        const task = await storedTask(api, created, created?.id, params);
         // Determine which project name to show (may be a sub-project)
         const linkedProjectName = ctx
           ? (ctx.subProjects?.find(s => s.projectId === params.projectId)?.projectName ?? ctx.projectName)
@@ -247,7 +270,7 @@ export function registerTaskTools(
     {
       taskId: z.string().describe('Task UUID or systemCode (TSK-XXXXXX-XXXX)'),
       title: z.string().optional().describe('New title'),
-      description: z.string().optional().describe('New description'),
+      description: z.string().optional().describe(`New description (replaces it). ${DESCRIPTION_HELP}`),
       priority: z.enum(['low', 'medium', 'high', 'urgent']).optional().describe('New priority'),
       statusId: z.string().optional().describe('New status UUID'),
       scheduledDate: z.string().optional().describe('New scheduled date (YYYY-MM-DD)'),
@@ -262,10 +285,11 @@ export function registerTaskTools(
         // Remove undefined values
         const body: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(updates)) {
-          if (v !== undefined) body[k] = v;
+          if (v !== undefined) body[k] = k === 'description' ? toStored(v as string) : v;
         }
 
-        const task = await api.patch<Task>(scopedPath(`/tasks/${taskId}`, params), body);
+        const patched = await api.patch<Task>(scopedPath(`/tasks/${taskId}`, params), body);
+        const task = await storedTask(api, patched, taskId, params);
         return textResult(`Task updated:\n${formatTask(task)}`);
       } catch (e) {
         return errorResult(e);
@@ -373,9 +397,10 @@ export function registerTaskTools(
           );
         }
 
-        const updated = await api.patch<Task>(scopedPath(`/tasks/${taskId}`, params), {
+        const patched = await api.patch<Task>(scopedPath(`/tasks/${taskId}`, params), {
           statusId: completedStatusId,
         });
+        const updated = await storedTask(api, patched, taskId, params);
         return textResult(`Task completed:\n${formatTask(updated)}`);
       } catch (e) {
         return errorResult(e);
@@ -390,7 +415,7 @@ export function registerTaskTools(
     {
       parentTaskId: z.string().describe('Parent task UUID or systemCode (TSK-XXXXXX-XXXX)'),
       title: z.string().describe('Subtask title'),
-      description: z.string().optional().describe('Subtask description'),
+      description: z.string().optional().describe(`Subtask description. ${DESCRIPTION_HELP}`),
       priority: z.enum(['low', 'medium', 'high', 'urgent']).default('medium').describe('Subtask priority'),
       assignedToIds: z.array(z.string()).optional().describe('Assignee UUIDs'),
     },
@@ -401,15 +426,16 @@ export function registerTaskTools(
 
         const body: Record<string, unknown> = {
           title,
-          description,
+          description: toStored(description),
           priority,
           assignedToIds,
         };
 
-        const subtask = await api.post<Task>(
+        const createdSubtask = await api.post<Task>(
           scopedPath(`/tasks/${parentTaskId}/subtasks`, params),
           body,
         );
+        const subtask = await storedTask(api, createdSubtask, createdSubtask?.id, params);
         return textResult(`Subtask created:\n${formatTask(subtask)}`);
       } catch (e) {
         return errorResult(e);
